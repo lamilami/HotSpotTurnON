@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">HotSpotTurnON</string>
+    <string name="a11y_label">HotSpotTurnON автоматично включване</string>
+    <string name="a11y_description">След рестарт отваря Настройки → Wi-Fi hotspot и включва превключвателя „Portable hotspot“. Не чете и не записва нищо друго.</string>
+</resources>
