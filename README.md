@@ -4,6 +4,14 @@ Android приложение, което включва Wi‑Fi hotspot-а ав�
 
 Тествано на Xiaomi 24115RA8EG (HyperOS 3, Android 16).
 
+## Изтегляне
+
+**[⬇ HotSpotTurnON.apk (последна версия)](https://github.com/lamilami/HotSpotTurnON/releases/latest/download/HotSpotTurnON.apk)**
+
+Всички версии са в [Releases](https://github.com/lamilami/HotSpotTurnON/releases). Нужен е Android 13 или по-нов.
+
+При инсталиране на Xiaomi може да се наложи да разрешиш инсталиране от непознати източници за браузъра или файловия мениджър.
+
 ## Как работи
 
 Приложението пробва два начина, един след друг:
@@ -38,6 +46,19 @@ adb install -r -t app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Пътят до Android SDK се задава в `local.properties` (`sdk.dir=...`). Файлът не е в хранилището.
+
+### Release (подписан APK)
+
+Създай `keystore.properties` в главната папка. Той не е в git.
+
+```properties
+storeFile=C:/път/до/ключа.jks
+storePassword=...
+keyAlias=hotspotturnon
+keyPassword=...
+```
+
+След това пусни `./gradlew assembleRelease`. Резултатът е `app/build/outputs/apk/release/app-release.apk`. Без `keystore.properties` release APK-то се build-ва неподписано.
 
 ## Структура
 
