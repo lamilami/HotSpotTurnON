@@ -1,7 +1,10 @@
 package com.lami.hotspotturnon
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.app.KeyguardManager
 import android.content.ComponentName
+import android.graphics.Path
 import android.content.Context
 import android.content.Intent
 import android.os.Handler
@@ -37,10 +40,12 @@ class HotspotAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         Log.i(TAG, "Service connected, uptime=${SystemClock.elapsedRealtime() / 1000}s")
-        // Услугата се свързва веднага след boot (и при включване/обновяване на приложението).
-        // Автоматично пускаме само ако сме скоро след рестарт.
-        if (Prefs.isAutoStart(this) && SystemClock.elapsedRealtime() < BOOT_WINDOW_MS) {
-            handler.postDelayed({ turnOn("boot") }, BOOT_DELAY_MS)
+        // Услугата се свързва след всеки рестарт (и при включване/обновяване на приложението).
+        // Пускаме веднъж за всеки рестарт, без значение кога е отключен телефонът.
+        val boot = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
+        if (Prefs.isAutoStart(this) && boot != Prefs.handledBootCount(this)) {
+            Prefs.setHandledBootCount(this, boot)
+            handler.postDelayed({ turnOn("boot #$boot") }, BOOT_DELAY_MS)
         }
     }
 
@@ -64,7 +69,61 @@ class HotspotAccessibilityService : AccessibilityService() {
         running = true
         attempt = 0
         acquireWakeLock()
-        nextAttempt(reason)
+        dismissKeyguardThen(reason, SystemClock.uptimeMillis() + KEYGUARD_WAIT_MS, swiped = false)
+    }
+
+    /**
+     * Настройките не се отварят върху заключен екран. При заключване без PIN
+     * (часовникът след рестарт) го махаме: първо чрез requestDismissKeyguard,
+     * а ако не стане — с жест „плъзгане нагоре“.
+     */
+    private fun dismissKeyguardThen(reason: String, deadline: Long, swiped: Boolean) {
+        val km = getSystemService(KeyguardManager::class.java)
+        if (!km.isKeyguardLocked) {
+            nextAttempt(reason)
+            return
+        }
+        if (km.isKeyguardSecure) {
+            done("Екранът е заключен с PIN/парола – махни заключването ($reason)", goHome = false)
+            return
+        }
+        if (SystemClock.uptimeMillis() > deadline) {
+            done("Заключеният екран не се маха ($reason)", goHome = false)
+            return
+        }
+        val remaining = deadline - SystemClock.uptimeMillis()
+        var didSwipe = swiped
+        if (remaining > KEYGUARD_WAIT_MS - POLL_MS) {
+            // Първо извикване: невидим екран, който иска от системата да махне заключването.
+            Log.i(TAG, "Заключен екран без PIN – премахване")
+            runCatching {
+                startActivity(
+                    Intent(this, DismissKeyguardActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }.onFailure { Log.w(TAG, "DismissKeyguardActivity failed", it) }
+        } else if (!didSwipe && remaining < KEYGUARD_WAIT_MS / 2) {
+            // Ако след половината време още стои – плъзгане нагоре, както би направил човек.
+            Log.i(TAG, "Заключеният екран още стои – плъзгане нагоре")
+            swipeUp()
+            didSwipe = true
+        }
+        handler.postDelayed({ dismissKeyguardThen(reason, deadline, didSwipe) }, POLL_MS)
+    }
+
+    private fun swipeUp() {
+        val dm = resources.displayMetrics
+        val x = dm.widthPixels / 2f
+        val path = Path().apply {
+            moveTo(x, dm.heightPixels * 0.85f)
+            lineTo(x, dm.heightPixels * 0.25f)
+        }
+        dispatchGesture(
+            GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0, 300))
+                .build(),
+            null, null
+        )
     }
 
     private fun nextAttempt(reason: String) {
@@ -238,8 +297,8 @@ class HotspotAccessibilityService : AccessibilityService() {
         private val CONFIRM_TEXTS = listOf("OK", "Turn on", "Allow", "Continue", "Yes",
             "ОК", "Включи", "Включване", "Разреши", "Продължи", "Да")
 
-        private const val BOOT_WINDOW_MS = 5 * 60_000L
         private const val BOOT_DELAY_MS = 10_000L
+        private const val KEYGUARD_WAIT_MS = 12_000L
         private const val POLL_MS = 700L
         private const val SCREEN_WAIT_MS = 10_000L
         private const val VERIFY_WAIT_MS = 8_000L

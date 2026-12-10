@@ -31,6 +31,14 @@ object Prefs {
     fun setAutoStart(context: Context, value: Boolean) =
         sp(context).edit { putBoolean(KEY_AUTO_START, value) }
 
+    private const val KEY_HANDLED_BOOT = "handled_boot_count"
+
+    /** Номерът на рестарта (Settings.Global.BOOT_COUNT), за който hotspot-ът вече е пускан. */
+    fun handledBootCount(context: Context): Int = sp(context).getInt(KEY_HANDLED_BOOT, -1)
+
+    fun setHandledBootCount(context: Context, value: Int) =
+        sp(context).edit { putInt(KEY_HANDLED_BOOT, value) }
+
     fun lastBootResult(context: Context): String = sp(context).getString(KEY_LAST_RESULT, "") ?: ""
 
     fun setLastBootResult(context: Context, value: String) =
