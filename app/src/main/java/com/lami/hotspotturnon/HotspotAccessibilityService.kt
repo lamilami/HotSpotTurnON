@@ -78,6 +78,7 @@ class HotspotAccessibilityService : AccessibilityService() {
      * а ако не стане — с жест „плъзгане нагоре“.
      */
     private fun dismissKeyguardThen(reason: String, deadline: Long, swiped: Boolean) {
+        if (stopIfAlreadyOn(reason)) return
         val km = getSystemService(KeyguardManager::class.java)
         if (!km.isKeyguardLocked) {
             nextAttempt(reason)
@@ -126,7 +127,18 @@ class HotspotAccessibilityService : AccessibilityService() {
         )
     }
 
+    /**
+     * Hotspot-ът може да тръгне и по друг път (BootReceiver през API) докато
+     * услугата още опитва – тогава спираме с успех вместо да продължаваме.
+     */
+    private fun stopIfAlreadyOn(reason: String): Boolean {
+        if (!HotspotController.isHotspotOn(this)) return false
+        done("Hotspot вече е включен (опит $attempt, $reason)", goHome = attempt > 0)
+        return true
+    }
+
     private fun nextAttempt(reason: String) {
+        if (stopIfAlreadyOn(reason)) return
         attempt++
         if (attempt > MAX_ATTEMPTS) {
             done("Неуспех след ${attempt - 1} опита през Настройки ($reason)", goHome = true)
@@ -155,6 +167,7 @@ class HotspotAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow
         val switch = root?.takeIf { it.packageName == SETTINGS_PKG }?.let(::findHotspotSwitch)
         if (switch == null) {
+            if (stopIfAlreadyOn(reason)) return
             if (SystemClock.uptimeMillis() < deadline) {
                 handler.postDelayed({ findAndClick(reason, deadline) }, POLL_MS)
             } else {

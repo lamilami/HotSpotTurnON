@@ -18,10 +18,10 @@ android {
 
     defaultConfig {
         applicationId = "com.lami.hotspotturnon"
-        minSdk = 33
+        minSdk = 31
         // На Android 16 / HyperOS startTethering се отказва и при 35, и при 36;
         // hotspot-ът се пуска през HotspotAccessibilityService.
-        targetSdk = 35
+        targetSdk = 31
         versionCode = 1
         versionName = "1.0"
 
